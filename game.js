@@ -28,40 +28,352 @@ let gameOver = false;
 // 陣地
 // ==========================
 
-const nodes = [
-  {x:.08,y:.50,owner:0,resource:5},
-  {x:.23,y:.27,owner:-1,resource:0},
-  {x:.25,y:.72,owner:-1,resource:0},
-  {x:.43,y:.16,owner:-1,resource:0},
-  {x:.48,y:.50,owner:-1,resource:0},
-  {x:.43,y:.84,owner:-1,resource:0},
-  {x:.65,y:.25,owner:-1,resource:0},
-  {x:.68,y:.73,owner:-1,resource:0},
-  {x:.91,y:.50,owner:1,resource:5},
-  {x:.23,y:.08,owner:-1,resource:0},
-  {x:.22,y:.92,owner:2,resource:5},
-  {x:.77,y:.08,owner:3,resource:5},
-  {x:.80,y:.92,owner:-1,resource:0}
-];
+// ==========================
+// ランダムマップ生成
+// ==========================
+
+const NODE_COUNT = 13;
+const MAX_CONNECTIONS = 3;
+
+// 陣地の位置をランダム生成
+function generatePositions() {
+
+  const positions = [];
+
+  const minDistance = 0.19;
+
+  let attempts = 0;
+
+  while (
+    positions.length < NODE_COUNT &&
+    attempts < 10000
+  ) {
+
+    attempts++;
+
+    const point = {
+      x: 0.10 + Math.random() * 0.80,
+      y: 0.10 + Math.random() * 0.80
+    };
+
+    const valid = positions.every(p => {
+
+      return Math.hypot(
+        p.x - point.x,
+        p.y - point.y
+      ) >= minDistance;
+
+    });
+
+    if (valid) {
+      positions.push(point);
+    }
+  }
+
+  if (positions.length !== NODE_COUNT) {
+    throw new Error("マップの生成に失敗しました");
+  }
+
+  return positions;
+}
+
+// ==========================
+// 初期勢力をランダム配置
+// ==========================
+
+function assignOwners(positions) {
+
+  const owners = Array(NODE_COUNT).fill(-1);
+
+  // 最初の勢力をランダムに選ぶ
+  const selected = [
+    Math.floor(Math.random() * NODE_COUNT)
+  ];
+
+  // 残り3勢力は、既存の勢力から
+  // できるだけ離れた陣地を選ぶ
+  while (selected.length < 4) {
+
+    let bestIndex = -1;
+    let bestDistance = -1;
+
+    for (let i = 0; i < NODE_COUNT; i++) {
+
+      if (selected.includes(i)) continue;
+
+      const minDist = Math.min(
+        ...selected.map(index =>
+          Math.hypot(
+            positions[i].x - positions[index].x,
+            positions[i].y - positions[index].y
+          )
+        )
+      );
+
+      if (minDist > bestDistance) {
+        bestDistance = minDist;
+        bestIndex = i;
+      }
+    }
+
+    selected.push(bestIndex);
+  }
+
+  // プレイヤーとBOT3人を配置
+  selected.forEach((index, i) => {
+    owners[index] = i;
+  });
+
+  return owners;
+}
+
+// ==========================
+// 道の交差判定
+// ==========================
+
+function segmentsCross(a, b, c, d) {
+
+  const cross = (p1, p2, p3) => {
+
+    return (
+      (p2.x - p1.x) * (p3.y - p1.y) -
+      (p2.y - p1.y) * (p3.x - p1.x)
+    );
+  };
+
+  const ab1 = cross(a, b, c);
+  const ab2 = cross(a, b, d);
+  const cd1 = cross(c, d, a);
+  const cd2 = cross(c, d, b);
+
+  return (
+    ab1 * ab2 < 0 &&
+    cd1 * cd2 < 0
+  );
+}
+
+// ==========================
+// 道をランダム生成
+// ==========================
+
+function generateEdges(positions) {
+
+  const result = [];
+
+  const degree = Array(NODE_COUNT).fill(0);
+
+  function addEdge(a, b) {
+
+    if (degree[a] >= MAX_CONNECTIONS) return false;
+    if (degree[b] >= MAX_CONNECTIONS) return false;
+
+    // 既存の道との交差を確認
+    for (const edge of result) {
+
+      // 端点を共有する道は交差判定しない
+      if (
+        edge.a === a ||
+        edge.a === b ||
+        edge.b === a ||
+        edge.b === b
+      ) continue;
+
+      if (
+        segmentsCross(
+          positions[a],
+          positions[b],
+          positions[edge.a],
+          positions[edge.b]
+        )
+      ) {
+        return false;
+      }
+    }
+
+    result.push({
+      id: result.length,
+      a,
+      b
+    });
+
+    degree[a]++;
+    degree[b]++;
+
+    return true;
+  }
+
+  // ==========================
+  // まず全陣地をつなぐ
+  // ==========================
+
+  const connected = [
+    Math.floor(Math.random() * NODE_COUNT)
+  ];
+
+  const remaining = Array.from(
+    { length: NODE_COUNT },
+    (_, i) => i
+  ).filter(i => !connected.includes(i));
+
+  while (remaining.length > 0) {
+
+    const candidates = [];
+
+    for (const a of connected) {
+
+      if (degree[a] >= MAX_CONNECTIONS) continue;
+
+      for (const b of remaining) {
+
+        if (degree[b] >= MAX_CONNECTIONS) continue;
+
+        const distance = Math.hypot(
+          positions[a].x - positions[b].x,
+          positions[a].y - positions[b].y
+        );
+
+        candidates.push({
+          a,
+          b,
+          distance
+        });
+      }
+    }
+
+    if (candidates.length === 0) {
+      throw new Error("道の生成に失敗しました");
+    }
+
+    // 近い道を優先しつつランダム性を加える
+    candidates.sort((a, b) =>
+      a.distance - b.distance
+    );
+
+    const pool = candidates.slice(
+      0,
+      Math.min(5, candidates.length)
+    );
+
+    let added = false;
+
+    // 交差しない接続を探す
+    for (const candidate of pool) {
+
+      if (addEdge(candidate.a, candidate.b)) {
+
+        connected.push(candidate.b);
+
+        remaining.splice(
+          remaining.indexOf(candidate.b),
+          1
+        );
+
+        added = true;
+        break;
+      }
+    }
+
+    // 接続できない場合は交差を許容して
+    // 接続性を優先する
+    if (!added) {
+
+      const candidate = candidates[0];
+
+      result.push({
+        id: result.length,
+        a: candidate.a,
+        b: candidate.b
+      });
+
+      degree[candidate.a]++;
+      degree[candidate.b]++;
+
+      connected.push(candidate.b);
+
+      remaining.splice(
+        remaining.indexOf(candidate.b),
+        1
+      );
+    }
+  }
+
+  // ==========================
+  // 追加の道をランダムに作る
+  // ==========================
+
+  const possible = [];
+
+  for (let a = 0; a < NODE_COUNT; a++) {
+
+    for (let b = a + 1; b < NODE_COUNT; b++) {
+
+      if (
+        result.some(e =>
+          e.a === a && e.b === b ||
+          e.a === b && e.b === a
+        )
+      ) continue;
+
+      const distance = Math.hypot(
+        positions[a].x - positions[b].x,
+        positions[a].y - positions[b].y
+      );
+
+      if (distance > 0.40) continue;
+
+      possible.push({ a, b });
+    }
+  }
+
+  // 候補をシャッフル
+  possible.sort(() => Math.random() - 0.5);
+
+  for (const edge of possible) {
+
+    if (Math.random() > 0.25) continue;
+
+    addEdge(edge.a, edge.b);
+  }
+
+  // IDを振り直す
+  result.forEach((edge, i) => {
+    edge.id = i;
+  });
+
+  return result;
+}
+
+// ==========================
+// マップを完成させる
+// ==========================
+
+const positions = generatePositions();
+const owners = assignOwners(positions);
+
+const nodes = positions.map((p, i) => ({
+
+  x: p.x,
+  y: p.y,
+
+  owner: owners[i],
+
+  resource: owners[i] === -1 ? 0 : 5,
+
+  productionTimer: 0
+
+}));
+
+const edges = generateEdges(positions);
+
+// 移動中の球
+let balls = [];
 
 // 陣地ごとの生産タイマー
 nodes.forEach(node => {
   node.productionTimer = 0;
 });
 
-// ==========================
-// 道
-// ==========================
 
-const edges = [
-  [0,1],[0,2],
-  [1,3],[1,4],[2,4],[2,5],
-  [3,4],[4,5],
-  [3,6],[4,6],[4,7],[5,7],
-  [6,8],[7,8],
-  [1,9],[2,10],[6,11],[7,12],
-  [9,3],[10,5],[11,6],[12,7]
-].map(([a,b],id)=>({id,a,b}));
 
 // ==========================
 // 移動中の球
