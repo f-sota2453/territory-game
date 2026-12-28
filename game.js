@@ -35,20 +35,13 @@ let gameOver = false;
 const NODE_COUNT = 13;
 const MAX_CONNECTIONS = 3;
 
-// 陣地の位置をランダム生成
 function generatePositions() {
-
   const positions = [];
-
-  const minDistance = 0.19;
+  const minDistance = 0.14;
 
   let attempts = 0;
 
-  while (
-    positions.length < NODE_COUNT &&
-    attempts < 10000
-  ) {
-
+  while (positions.length < NODE_COUNT && attempts < 50000) {
     attempts++;
 
     const point = {
@@ -56,27 +49,39 @@ function generatePositions() {
       y: 0.10 + Math.random() * 0.80
     };
 
-    const valid = positions.every(p => {
+    const valid = positions.every(p =>
+      Math.hypot(p.x - point.x, p.y - point.y) >= minDistance
+    );
 
-      return Math.hypot(
-        p.x - point.x,
-        p.y - point.y
-      ) >= minDistance;
-
-    });
-
-    if (valid) {
-      positions.push(point);
-    }
+    if (valid) positions.push(point);
   }
 
-  if (positions.length !== NODE_COUNT) {
-    throw new Error("マップの生成に失敗しました");
+  // ランダム配置に失敗した場合は格子状に配置
+  if (positions.length < NODE_COUNT) {
+    positions.length = 0;
+
+    const cells = [];
+
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        cells.push({ x, y });
+      }
+    }
+
+    cells.sort(() => Math.random() - 0.5);
+
+    for (let i = 0; i < NODE_COUNT; i++) {
+      const cell = cells[i];
+
+      positions.push({
+        x: 0.125 + cell.x * 0.25 + (Math.random() - 0.5) * 0.04,
+        y: 0.125 + cell.y * 0.25 + (Math.random() - 0.5) * 0.04
+      });
+    }
   }
 
   return positions;
 }
-
 // ==========================
 // 初期勢力をランダム配置
 // ==========================
@@ -157,35 +162,31 @@ function segmentsCross(a, b, c, d) {
 // ==========================
 
 function generateEdges(positions) {
-
   const result = [];
-
   const degree = Array(NODE_COUNT).fill(0);
 
   function addEdge(a, b) {
-
     if (degree[a] >= MAX_CONNECTIONS) return false;
     if (degree[b] >= MAX_CONNECTIONS) return false;
 
+    if (result.some(e =>
+      (e.a === a && e.b === b) ||
+      (e.a === b && e.b === a)
+    )) return false;
+
     // 既存の道との交差を確認
     for (const edge of result) {
-
-      // 端点を共有する道は交差判定しない
       if (
-        edge.a === a ||
-        edge.a === b ||
-        edge.b === a ||
-        edge.b === b
+        edge.a === a || edge.a === b ||
+        edge.b === a || edge.b === b
       ) continue;
 
-      if (
-        segmentsCross(
-          positions[a],
-          positions[b],
-          positions[edge.a],
-          positions[edge.b]
-        )
-      ) {
+      if (segmentsCross(
+        positions[a],
+        positions[b],
+        positions[edge.a],
+        positions[edge.b]
+      )) {
         return false;
       }
     }
@@ -202,6 +203,62 @@ function generateEdges(positions) {
     return true;
   }
 
+  // 陣地の中心を計算
+  const center = {
+    x: positions.reduce((s, p) => s + p.x, 0) / NODE_COUNT,
+    y: positions.reduce((s, p) => s + p.y, 0) / NODE_COUNT
+  };
+
+  // 中心からの角度順に並べる
+  const order = positions
+    .map((p, i) => ({
+      index: i,
+      angle: Math.atan2(
+        p.y - center.y,
+        p.x - center.x
+      )
+    }))
+    .sort((a, b) => a.angle - b.angle)
+    .map(p => p.index);
+
+  // 全陣地を環状につなぐ
+  for (let i = 0; i < NODE_COUNT; i++) {
+    const a = order[i];
+    const b = order[(i + 1) % NODE_COUNT];
+
+    addEdge(a, b);
+  }
+
+  // 追加の道をランダムに作る
+  const candidates = [];
+
+  for (let a = 0; a < NODE_COUNT; a++) {
+    for (let b = a + 1; b < NODE_COUNT; b++) {
+      const distance = Math.hypot(
+        positions[a].x - positions[b].x,
+        positions[a].y - positions[b].y
+      );
+
+      if (distance < 0.42) {
+        candidates.push({ a, b });
+      }
+    }
+  }
+
+  candidates.sort(() => Math.random() - 0.5);
+
+  for (const edge of candidates) {
+    if (Math.random() < 0.35) {
+      addEdge(edge.a, edge.b);
+    }
+  }
+
+  result.forEach((edge, i) => {
+    edge.id = i;
+  });
+
+  return result;
+}
   // ==========================
   // まず全陣地をつなぐ
   // ==========================
@@ -375,11 +432,7 @@ nodes.forEach(node => {
 
 
 
-// ==========================
-// 移動中の球
-// ==========================
 
-let balls = [];
 
 // ==========================
 // 画面サイズ
