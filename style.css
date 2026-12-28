@@ -1,0 +1,84 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: #f8f3e8;
+  color: #45413b;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+header {
+  height: 65px;
+  padding: 18px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+}
+
+.level {
+  color: #e69b48;
+  letter-spacing: 2px;
+}
+
+#score {
+  font-size: 17px;
+}
+
+main {
+  width: 100vw;
+  height: calc(100dvh - 115px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+#message {
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #938879;
+}
+
+#result {
+  position: fixed;
+  inset: 0;
+  background: rgba(248,243,232,.95);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+}
+
+#result.hidden {
+  display: none;
+}
+
+#result h1 {
+  color: #398fe0;
+}
+
+button {
+  background: #398fe0;
+  border: none;
+  border-radius: 24px;
+  color: white;
+  padding: 14px 32px;
+  font-size: 16px;
+  font-weight: bold;
+}
