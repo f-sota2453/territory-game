@@ -1,29 +1,71 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+  >
+
   <meta name="theme-color" content="#f8f3e8">
+
   <title>陣取りゲーム</title>
+
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
+
+  <!-- ヘッダー -->
   <header>
     <div class="level">LEVEL 1</div>
-    <div id="score">0 / 13</div>
+
+    <div class="score-area">
+      <span>占領数</span>
+      <div id="score">0 / 13</div>
+    </div>
   </header>
 
+  <!-- ゲーム画面 -->
   <main>
     <canvas id="game"></canvas>
   </main>
 
-  <div id="message">すべての陣地を青にしよう！</div>
-
-  <div id="result" class="hidden">
-    <h1 id="resultText"></h1>
-    <button onclick="location.reload()">もう一度遊ぶ</button>
+  <!-- 操作説明 -->
+  <div id="message">
+    すべての陣地を青にしよう！
   </div>
 
+  <div id="control-guide">
+    道の自分側をタップすると資源を送れます
+  </div>
+
+  <!-- ゲーム結果 -->
+  <div id="result" class="hidden">
+
+    <div class="result-panel">
+
+      <h1 id="resultText"></h1>
+
+      <p id="resultDescription">
+        ゲーム終了！
+      </p>
+
+      <button
+        id="restartButton"
+        onclick="location.reload()"
+      >
+        もう一度遊ぶ
+      </button>
+
+    </div>
+
+  </div>
+
+  <!-- ゲーム本体 -->
   <script src="game.js"></script>
+
 </body>
 </html>
