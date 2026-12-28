@@ -632,44 +632,44 @@ function draw() {
 // 道のタップ判定
 // ==========================
 
-canvas.addEventListener("pointerdown",event=>{
+
+canvas.addEventListener("pointerdown", event => {
 
   if (gameOver) return;
 
   const rect = canvas.getBoundingClientRect();
 
-  const x = event.clientX-rect.left;
-  const y = event.clientY-rect.top;
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
 
   let best = null;
   let bestT = 0;
   let bestDistance = 45;
 
   // タップされた道を検索
-  edges.forEach(edge=>{
+  edges.forEach(edge => {
 
     const a = position(nodes[edge.a]);
     const b = position(nodes[edge.b]);
 
-    const dx = b.x-a.x;
-    const dy = b.y-a.y;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
 
-    const length2 = dx*dx+dy*dy;
+    const length2 = dx * dx + dy * dy;
 
     let t = (
-      (x-a.x)*dx+
-      (y-a.y)*dy
-    )/length2;
+      (x - a.x) * dx +
+      (y - a.y) * dy
+    ) / length2;
 
-    t = Math.max(0,Math.min(1,t));
+    t = Math.max(0, Math.min(1, t));
 
-    const px = a.x+t*dx;
-    const py = a.y+t*dy;
+    const px = a.x + t * dx;
+    const py = a.y + t * dy;
 
-    const distance = Math.hypot(x-px,y-py);
+    const distance = Math.hypot(x - px, y - py);
 
-    if (distance<bestDistance) {
-
+    if (distance < bestDistance) {
       bestDistance = distance;
       best = edge;
       bestT = t;
@@ -678,35 +678,62 @@ canvas.addEventListener("pointerdown",event=>{
 
   if (!best) return;
 
-  // 道の中央で送り元を決定
-  // A側の半分ならAから送信
-  // B側の半分ならBから送信
+  const ownerA = nodes[best.a].owner;
+  const ownerB = nodes[best.b].owner;
 
-  let sourceIndex;
-  let targetIndex;
+  let sourceIndex = -1;
+  let targetIndex = -1;
 
-  if (bestT < 0.5) {
+  // ==========================
+  // 味方同士の場合
+  // タップした側だけが資源を送る
+  // ==========================
+
+  if (ownerA === 0 && ownerB === 0) {
+
+    if (bestT < 0.5) {
+      sourceIndex = best.a;
+      targetIndex = best.b;
+    } else {
+      sourceIndex = best.b;
+      targetIndex = best.a;
+    }
+
+  }
+
+  // ==========================
+  // 味方と敵・中立の場合
+  // 道のどこをタップしても攻撃
+  // ==========================
+
+  else if (ownerA === 0 && ownerB !== 0) {
 
     sourceIndex = best.a;
     targetIndex = best.b;
 
-  } else {
+  }
+
+  else if (ownerB === 0 && ownerA !== 0) {
 
     sourceIndex = best.b;
     targetIndex = best.a;
+
   }
 
-  // タップした側が自分の陣地の場合だけ送信
-  if (nodes[sourceIndex].owner !== 0) {
-    return;
-  }
+  // ==========================
+  // 送信
+  // ==========================
+
+  if (sourceIndex === -1) return;
 
   launch(
     sourceIndex,
     targetIndex,
     0
   );
+
 });
+
 
 // ==========================
 // ゲームループ
