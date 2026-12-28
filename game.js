@@ -10,10 +10,11 @@ const COLORS = [
 ];
 
 const NEUTRAL = "#e8dfcf";
+
 const MAX_RESOURCE = 5;
 const MIN_RESOURCE = 0.5;
 
-// 2秒ごとに+1
+// 2秒ごとに資源+1
 const PRODUCTION_INTERVAL = 2;
 
 const BALL_SPEED = 0.32;
@@ -23,7 +24,10 @@ let lastTime = 0;
 let botTimer = 0;
 let gameOver = false;
 
+// ==========================
 // 陣地
+// ==========================
+
 const nodes = [
   {x:.08,y:.50,owner:0,resource:5},
   {x:.23,y:.27,owner:-1,resource:0},
@@ -40,12 +44,15 @@ const nodes = [
   {x:.80,y:.92,owner:-1,resource:0}
 ];
 
-// 資源生産タイマーを追加
+// 陣地ごとの生産タイマー
 nodes.forEach(node => {
   node.productionTimer = 0;
 });
 
+// ==========================
 // 道
+// ==========================
+
 const edges = [
   [0,1],[0,2],
   [1,3],[1,4],[2,4],[2,5],
@@ -56,10 +63,18 @@ const edges = [
   [9,3],[10,5],[11,6],[12,7]
 ].map(([a,b],id)=>({id,a,b}));
 
+// ==========================
 // 移動中の球
+// ==========================
+
 let balls = [];
 
+// ==========================
+// 画面サイズ
+// ==========================
+
 function resize() {
+
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
 
@@ -76,22 +91,28 @@ window.addEventListener("resize",resize);
 resize();
 
 function position(node) {
+
   return {
     x: node.x * width,
     y: node.y * height
   };
 }
 
+// ==========================
 // 資源生産
+// ==========================
+
 function produce(dt) {
+
   for (const node of nodes) {
 
     if (node.owner === -1) continue;
 
-    // 上限に達している場合は生産タイマーをリセット
     if (node.resource >= MAX_RESOURCE) {
+
       node.resource = MAX_RESOURCE;
       node.productionTimer = 0;
+
       continue;
     }
 
@@ -101,6 +122,7 @@ function produce(dt) {
       node.productionTimer >= PRODUCTION_INTERVAL &&
       node.resource < MAX_RESOURCE
     ) {
+
       node.resource = Math.min(
         MAX_RESOURCE,
         node.resource + 1
@@ -115,8 +137,12 @@ function produce(dt) {
   }
 }
 
+// ==========================
 // 送り込み量の計算
+// ==========================
+
 function calculateAmount(resource) {
+
   if (resource <= MIN_RESOURCE) return 0;
 
   return Math.min(
@@ -125,19 +151,25 @@ function calculateAmount(resource) {
   );
 }
 
+// ==========================
 // 道の検索
+// ==========================
+
 function findEdge(sourceIndex,targetIndex) {
+
   return edges.find(edge =>
     (edge.a === sourceIndex && edge.b === targetIndex) ||
     (edge.b === sourceIndex && edge.a === targetIndex)
   );
 }
 
+// ==========================
 // 球の送り込み
+// ==========================
+
 function launch(sourceIndex,targetIndex,owner) {
 
   const source = nodes[sourceIndex];
-  const target = nodes[targetIndex];
 
   if (source.owner !== owner) return false;
 
@@ -151,7 +183,7 @@ function launch(sourceIndex,targetIndex,owner) {
 
   if (amount <= 0) return false;
 
-  // 送り元の資源を減らす
+  // 送り元の資源を消費
   source.resource -= amount;
 
   balls.push({
@@ -166,7 +198,10 @@ function launch(sourceIndex,targetIndex,owner) {
   return true;
 }
 
-// 陣地に到着したときの処理
+// ==========================
+// 陣地到着時の処理
+// ==========================
+
 function arrive(ball) {
 
   const target = nodes[ball.to];
@@ -197,7 +232,7 @@ function arrive(ball) {
     return;
   }
 
-  // 敵陣地への攻撃成功
+  // 敵陣地の占領成功
   if (ball.amount > target.resource) {
 
     const remaining = ball.amount - target.resource;
@@ -214,7 +249,6 @@ function arrive(ball) {
   } else {
 
     // 攻撃失敗
-    // 防御側は最低0.5を維持
     target.resource = Math.max(
       MIN_RESOURCE,
       target.resource - ball.amount
@@ -222,7 +256,10 @@ function arrive(ball) {
   }
 }
 
+// ==========================
 // 道上の衝突処理
+// ==========================
+
 function resolveCollisions() {
 
   for (let i = 0; i < balls.length; i++) {
@@ -237,24 +274,24 @@ function resolveCollisions() {
 
       if (!b) continue;
 
-      // 違う道なら衝突しない
+      // 違う道では衝突しない
       if (a.edgeId !== b.edgeId) continue;
 
-      // 同じ勢力同士は完全にスルー
+      // 味方同士は完全にすり抜ける
       if (a.owner === b.owner) continue;
 
-      // 逆方向に進んでいる球だけ衝突
+      // 逆方向の球だけ衝突
       if (
         a.from !== b.to ||
         a.to !== b.from
       ) continue;
 
-      // まだ交差していない
+      // 球が交差していなければ衝突しない
       if (a.progress + b.progress < 1) continue;
 
       const difference = a.amount - b.amount;
 
-      // 同数なら両方消滅
+      // 同数なら双方消滅
       if (Math.abs(difference) < 0.000001) {
 
         balls[i] = null;
@@ -262,12 +299,11 @@ function resolveCollisions() {
 
       }
 
-      // Aが勝った場合
+      // A側が勝った場合
       else if (difference > 0) {
 
         a.amount = difference;
 
-        // 衝突地点から進行を継続
         a.progress = Math.max(
           0,
           Math.min(
@@ -280,7 +316,7 @@ function resolveCollisions() {
 
       }
 
-      // Bが勝った場合
+      // B側が勝った場合
       else {
 
         b.amount = -difference;
@@ -303,18 +339,22 @@ function resolveCollisions() {
   balls = balls.filter(Boolean);
 }
 
+// ==========================
 // 球の移動
+// ==========================
+
 function updateBalls(dt) {
 
-  // まず全ての球を移動
+  // すべての球を移動
   for (const ball of balls) {
+
     ball.progress += BALL_SPEED * dt;
   }
 
-  // 到着前に衝突を判定
+  // 到着する前に衝突判定
   resolveCollisions();
 
-  // 衝突後、目的地に到着した球を処理
+  // 到着処理
   for (let i = balls.length - 1; i >= 0; i--) {
 
     const ball = balls[i];
@@ -328,7 +368,10 @@ function updateBalls(dt) {
   }
 }
 
-// BOTの簡単なAI
+// ==========================
+// BOTのAI
+// ==========================
+
 function botAction(owner) {
 
   const candidates = [];
@@ -355,13 +398,6 @@ function botAction(owner) {
 
       const target = nodes[targetIndex];
 
-      // 味方への供給先が満タンなら候補から除外
-      // これはBOTの判断であり、送信制限ではない
-      if (
-        target.owner === owner &&
-        target.resource >= MAX_RESOURCE
-      ) return;
-
       const amount = calculateAmount(node.resource);
 
       if (amount <= 0) return;
@@ -369,10 +405,18 @@ function botAction(owner) {
       let type;
 
       if (target.owner === -1) {
+
         type = "neutral";
+
       } else if (target.owner === owner) {
+
         type = "supply";
+
+        // BOTは満タンの味方陣地への供給を避ける
+        if (target.resource >= MAX_RESOURCE) return;
+
       } else {
+
         type = "attack";
       }
 
@@ -388,7 +432,7 @@ function botAction(owner) {
 
   if (!candidates.length) return;
 
-  // 行動の優先順位
+  // 優先順位
   candidates.sort((a,b)=>{
 
     const score = item => {
@@ -401,11 +445,10 @@ function botAction(owner) {
         return 1 + item.target.resource * 0.15;
       }
 
-      // 味方への供給
       return 2 + item.target.resource * 0.1;
     };
 
-    return score(a) - score(b);
+    return score(a)-score(b);
   });
 
   const choice = candidates[0];
@@ -417,26 +460,34 @@ function botAction(owner) {
   );
 }
 
+// ==========================
 // 勝敗判定
+// ==========================
+
 function checkWinner() {
 
-  const allPlayer = nodes.every(n=>n.owner===0);
+  if (nodes.every(n=>n.owner===0)) {
 
-  if (allPlayer) {
     finish("YOU WIN!");
+
     return;
   }
 
   for (let owner=1;owner<=3;owner++) {
 
     if (nodes.every(n=>n.owner===owner)) {
+
       finish("YOU LOSE");
+
       return;
     }
   }
 }
 
+// ==========================
 // ゲーム終了
+// ==========================
+
 function finish(message) {
 
   gameOver = true;
@@ -446,7 +497,10 @@ function finish(message) {
   document.getElementById("result").classList.remove("hidden");
 }
 
-// スコア更新
+// ==========================
+// スコア
+// ==========================
+
 function updateScore() {
 
   const count = nodes.filter(n=>n.owner===0).length;
@@ -455,7 +509,10 @@ function updateScore() {
     `${count} / ${nodes.length}`;
 }
 
+// ==========================
 // 描画
+// ==========================
+
 function draw() {
 
   ctx.clearRect(0,0,width,height);
@@ -466,20 +523,36 @@ function draw() {
     const a = position(nodes[edge.a]);
     const b = position(nodes[edge.b]);
 
+    // 外側
     ctx.beginPath();
     ctx.moveTo(a.x,a.y);
     ctx.lineTo(b.x,b.y);
+
     ctx.strokeStyle = "#e4d9c7";
-    ctx.lineWidth = 11;
+    ctx.lineWidth = 24;
     ctx.lineCap = "round";
     ctx.stroke();
 
+    // 内側
     ctx.beginPath();
     ctx.moveTo(a.x,a.y);
     ctx.lineTo(b.x,b.y);
+
     ctx.strokeStyle = "#fffaf0";
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 17;
     ctx.stroke();
+
+    // 中央の目印
+    ctx.beginPath();
+    ctx.moveTo(a.x,a.y);
+    ctx.lineTo(b.x,b.y);
+
+    ctx.strokeStyle = "#e8dfcf";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,7]);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
   });
 
   // 移動中の球
@@ -534,7 +607,7 @@ function draw() {
     ctx.lineWidth = 4;
     ctx.stroke();
 
-    // 資源量のゲージ
+    // 資源ゲージ
     if (node.owner !== -1) {
 
       ctx.beginPath();
@@ -555,7 +628,10 @@ function draw() {
   });
 }
 
+// ==========================
 // 道のタップ判定
+// ==========================
+
 canvas.addEventListener("pointerdown",event=>{
 
   if (gameOver) return;
@@ -566,8 +642,10 @@ canvas.addEventListener("pointerdown",event=>{
   const y = event.clientY-rect.top;
 
   let best = null;
-  let bestDistance = 35;
+  let bestT = 0;
+  let bestDistance = 45;
 
+  // タップされた道を検索
   edges.forEach(edge=>{
 
     const a = position(nodes[edge.a]);
@@ -578,7 +656,10 @@ canvas.addEventListener("pointerdown",event=>{
 
     const length2 = dx*dx+dy*dy;
 
-    let t = ((x-a.x)*dx+(y-a.y)*dy)/length2;
+    let t = (
+      (x-a.x)*dx+
+      (y-a.y)*dy
+    )/length2;
 
     t = Math.max(0,Math.min(1,t));
 
@@ -588,53 +669,54 @@ canvas.addEventListener("pointerdown",event=>{
     const distance = Math.hypot(x-px,y-py);
 
     if (distance<bestDistance) {
+
       bestDistance = distance;
       best = edge;
+      bestT = t;
     }
   });
 
   if (!best) return;
 
-  const ownerA = nodes[best.a].owner;
-  const ownerB = nodes[best.b].owner;
+  // 道の中央で送り元を決定
+  // A側の半分ならAから送信
+  // B側の半分ならBから送信
 
-  // 自分の陣地から敵・中立へ攻撃
-  if (ownerA === 0 && ownerB !== 0) {
+  let sourceIndex;
+  let targetIndex;
 
-    launch(best.a,best.b,0);
+  if (bestT < 0.5) {
 
-  } else if (ownerB === 0 && ownerA !== 0) {
+    sourceIndex = best.a;
+    targetIndex = best.b;
 
-    launch(best.b,best.a,0);
+  } else {
 
+    sourceIndex = best.b;
+    targetIndex = best.a;
   }
 
-  // 味方同士の場合は資源供給
-  else if (ownerA === 0 && ownerB === 0) {
-
-    const resourceA = nodes[best.a].resource;
-    const resourceB = nodes[best.b].resource;
-
-    // 資源が多い陣地から少ない陣地へ送る
-    if (resourceA >= resourceB) {
-
-      launch(best.a,best.b,0);
-
-    } else {
-
-      launch(best.b,best.a,0);
-
-    }
+  // タップした側が自分の陣地の場合だけ送信
+  if (nodes[sourceIndex].owner !== 0) {
+    return;
   }
+
+  launch(
+    sourceIndex,
+    targetIndex,
+    0
+  );
 });
 
+// ==========================
 // ゲームループ
+// ==========================
+
 function loop(time) {
 
-  const dt = Math.min(
-    (time-lastTime)/1000,
-    0.05
-  );
+  const dt = lastTime
+    ? Math.min((time-lastTime)/1000,0.05)
+    : 0;
 
   lastTime = time;
 
@@ -651,6 +733,7 @@ function loop(time) {
       botTimer = 0;
 
       for (let owner=1;owner<=3;owner++) {
+
         botAction(owner);
       }
     }
